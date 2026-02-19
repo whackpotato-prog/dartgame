@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Dart Game</title>
+  <style>
+    body {
+      text-align: center;
+      font-family: Arial;
+      background-color: #f0f0f0;
+    }
+
+    canvas {
+      border: 2px solid black;
+      background-color: white;
+      margin-top: 20px;
+      touch-action: none;
+    }
+
+    button {
+      margin-top: 15px;
+      padding: 10px 20px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🎯 Dart Board Game</h1>
+<p>Score: <span id="score">0</span></p>
+<p>Throws left: <span id="throws">5</span></p>
+<button onclick="resetGame()">Restart</button>
+
+<canvas id="board" width="400" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+const centerX = canvas.width / 2;
+const centerY = canvas.height / 2;
+
+let totalScore = 0;
+let throwsLeft = 5;
+
+const img = new Image();
+img.src = "myphoto.png";
+
+img.onload = () => drawBoard();
+
+// Drag/swipe tracking
+let isDragging = false;
+let startX = 0;
+let startY = 0;
+
+canvas.addEventListener("mousedown", (e) => {
+  isDragging = true;
+  const rect = canvas.getBoundingClientRect();
+  startX = e.clientX - rect.left;
+  startY = e.clientY - rect.top;
+});
+
+canvas.addEventListener("touchstart", (e) => {
+  isDragging = true;
+  const rect = canvas.getBoundingClientRect();
+  startX = e.touches[0].clientX - rect.left;
+  startY = e.touches[0].clientY - rect.top;
+});
+
+canvas.addEventListener("mouseup", (e) => {
+  if (!isDragging) return;
+  isDragging = false;
+  const rect = canvas.getBoundingClientRect();
+  const endX = e.clientX - rect.left;
+  const endY = e.clientY - rect.top;
+  throwDart(startX, startY, endX, endY);
+});
+
+canvas.addEventListener("touchend", (e) => {
+  if (!isDragging) return;
+  isDragging = false;
+  const rect = canvas.getBoundingClientRect();
+  const endX = e.changedTouches[0].clientX - rect.left;
+  const endY = e.changedTouches[0].clientY - rect.top;
+  throwDart(startX, startY, endX, endY);
+});
+
+function drawBoard() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const radii = [180, 140, 100, 60];
+  const colors = ["black", "white", "black", "white"];
+  for (let i = 0; i < radii.length; i++) {
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radii[i], 0, 2 * Math.PI);
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+  }
+
+  // Permanent photo in center
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, 50, 0, 2 * Math.PI);
+  ctx.clip();
+  ctx.drawImage(img, centerX - 50, centerY - 50, 100, 100);
+  ctx.restore();
+}
+
+// Score based on distance
+function calculateScore(distance) {
+  if (distance <= 50) return 50;
+  if (distance <= 100) return 25;
+  if (distance <= 140) return 10;
+  if (distance <= 180) return 5;
+  return 0;
+}
+
+// Draw a simple dart shape
+function drawDart(x, y, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+
+  // Dart tip
+  ctx.beginPath();
+  ctx.moveTo(0, -6);
+  ctx.lineTo(12, 0);
+  ctx.lineTo(0, 6);
+  ctx.closePath();
+  ctx.fillStyle = "red";
+  ctx.fill();
+
+  // Dart body
+  ctx.beginPath();
+  ctx.rect(-8, -3, 12, 6);
+  ctx.fillStyle = "gray";
+  ctx.fill();
+
+  // Dart tail feathers
+  ctx.beginPath();
+  ctx.moveTo(-8, -3);
+  ctx.lineTo(-12, -6);
+  ctx.lineTo(-12, 6);
+  ctx.lineTo(-8, 3);
+  ctx.closePath();
+  ctx.fillStyle = "blue";
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// Animate dart flying
+function throwDart(sx, sy, ex, ey) {
+  if (throwsLeft <= 0) return;
+
+  throwsLeft--;
+  document.getElementById("throws").textContent = throwsLeft;
+
+  const dx = ex - sx;
+  const dy = ey - sy;
+
+  let distance = Math.sqrt(dx*dx + dy*dy);
+  const maxDistance = 180;
+  const scale = distance > maxDistance ? maxDistance / distance : 1;
+
+  const targetX = centerX + dx * scale;
+  const targetY = centerY + dy * scale;
+
+  let dartX = sx;
+  let dartY = sy;
+
+  const steps = 30;
+  let stepCount = 0;
+
+  function animate() {
+    stepCount++;
+    const t = stepCount / steps;
+    const x = dartX + (targetX - dartX) * t;
+    const y = dartY + (targetY - dartY) * t;
+
+    const angle = Math.atan2(targetY - dartY, targetX - dartX);
+
+    drawBoard();
+    drawDart(x, y, angle);
+
+    if (stepCount < steps) {
+      requestAnimationFrame(animate);
+    } else {
+      const distToCenter = Math.sqrt((targetX-centerX)**2 + (targetY-centerY)**2);
+      const score = calculateScore(distToCenter);
+      totalScore += score;
+      document.getElementById("score").textContent = totalScore;
+
+      if (throwsLeft === 0) {
+        setTimeout(() => alert("Game Over! Total Score: " + totalScore), 200);
+      }
+    }
+  }
+
+  animate();
+}
+
+function resetGame() {
+  totalScore = 0;
+  throwsLeft = 5;
+  document.getElementById("score").textContent = totalScore;
+  document.getElementById("throws").textContent = throwsLeft;
+  drawBoard();
+}
+</script>
+
+</body>
+</html>
